@@ -1,0 +1,37 @@
+# 数据库配置 (PostgreSQL)
+database:
+  # url: "postgresql://rangerpm:rangerpm456@192.168.1.120:5000/rangerpmdb" # lym test ranger 2.7.0
+  url: "postgresql://rangerpm:rangerpm456@192.168.1.136:5432/rangerpmdb" # lym test ranger hdp
+  # url: "postgresql://postgres:admin_foxconn168!@10.211.74.124:5432/ranger" # Foxconn test env
+
+# Redis 配置 (兼容单机、集群、哨兵)
+redis:
+  # 模式选择: "standalone" (单机) | "cluster" (集群) | "sentinel" (哨兵)
+  mode: "cluster"
+  
+  # 通用配置
+  db: 0
+  password: "bee123456"  # MyRedisCluster
+  # password: "uac123." # FoxconnRedisSentinel
+  ttl: 600
+
+  # ================= 模式 1: 单机模式 (mode: "standalone") =================
+  host: "127.0.0.1"
+  port: 6379
+
+  # ================= 模式 2: 集群模式 (mode: "cluster") ===================
+  startup_nodes:
+    - "192.168.1.133:7001"
+    - "192.168.1.134:7001"
+    - "192.168.1.135:7001"
+    - "192.168.1.133:7002"
+    - "192.168.1.134:7002"
+    - "192.168.1.135:7002"
+
+  # ================= 模式 3: 哨兵模式 (mode: "sentinel") ==================
+  sentinel_addresses:
+    - "10.206.132.33:6801"
+    - "10.206.132.48:6801"
+    - "10.206.132.66:6801"
+  sentinel_master_name: "redis_uac"
+  sentinel_password: ""

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>测试Ranger</title>
+</head>
+<body>
+    <button onclick="testApi()">点击测试API</button>
+    <div id="result" style="margin-top: 20px; color: blue;"></div>
+
+    <script>
+        function testApi() {
+            document.getElementById('result').innerText = "请求中...";
+            
+            const requestData = {
+                cluster: "mycluster",
+                policy_type: "hbase",
+                action: "add",
+                db_or_url: "MYTEST:US_POPULATION",
+                hbase_cf: "*",
+                allow_user: "zhangxiaoyan,huangsong",
+                allow_group: "g_bigdata",
+                allow_permissions: "a",
+                exclude_allow_user: "caojian,taoxiaofeng",
+                exclude_allow_group: "",
+                exclude_allow_permissions: "a",
+                deny_user: "luoyoumou,zhangkaili",
+                deny_group: "g_da",
+                deny_permissions: "r"
+            };
+
+            fetch('http://127.0.0.1:8000/api/v1/policy/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(requestData)
+            })
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('result').innerText = JSON.stringify(data, null, 2);
+            })
+            .catch(err => {
+                document.getElementById('result').innerText = "请求失败: " + err;
+            });
+        }
+    </script>
+</body>
+</html>

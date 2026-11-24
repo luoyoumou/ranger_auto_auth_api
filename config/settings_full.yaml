@@ -1,0 +1,145 @@
+# 数据库配置 (PostgreSQL)
+database:
+  url: "postgresql://rangerpm:rangerpm456@192.168.1.120:5000/rangerpmdb" # lym test env
+  # url: "postgresql://postgres:admin_foxconn168!@10.211.74.124:5432/ranger" # Foxconn test env
+
+# Redis 配置 (兼容单机与集群)
+redis:
+  # mode: "standalone" (单机) 或 "cluster" (集群)
+  mode: "cluster" 
+  host: "127.0.0.1"
+  port: 6379
+  db: 0
+  startup_nodes:
+    - "192.168.1.105:7001"
+    - "192.168.1.106:7001"
+    - "192.168.1.107:7001"
+    - "192.168.1.105:7002"
+    - "192.168.1.106:7002"
+    - "192.168.1.107:7002"
+  password: "bee123456"
+  ttl: 600
+
+clusters:
+  # lym测试集群
+  mycluster:
+    hdfs_default_fs: "mycluster"
+    ranger:
+      base_url: "http://ranger.wanfeng169.com:6081"
+      username: "admin"
+      password: "Lymranger456"
+      verify_ssl: false
+      ranger_version: "2.7.0"
+      hive_service_name: "mycluster_hive"
+      hdfs_service_name: "mycluster_hdfs"
+      delta_service_name: "mycluster_hive"
+      hbase_service_name: "mycluster_hbase"
+    hive_metastore:
+      db_type: "mysql" # 支持: mysql, postgresql, oracle
+      host: "192.168.1.120"
+      port: 5000
+      db_name: "hivemeta"
+      user: "hivems"
+      password: "hivems#123456"
+    hbase:
+      rest_urls:
+        - "http://master01.wanfeng169.com:8090"
+        - "http://master02.wanfeng169.com:8090"
+
+  # 观澜图片集群
+  gl_cluster:
+    hdfs_default_fs: "ha"
+    ranger:
+      base_url: "http://10.172.144.77:6080"
+      username: "admin"
+      password: "ranger123456"
+      verify_ssl: false
+      ranger_version: "1.2.0"
+      hive_service_name: "perspcluster1_hive"
+      hdfs_service_name: "perspcluster1_hadoop"
+      delta_service_name: "perspcluster1_hive"
+      hbase_service_name: "perspcluster1_hbase"
+    hive_metastore:
+      db_type: "mysql"
+      host: "10.172.144.79"
+      port: 3306
+      db_name: "hive_1"
+      user: "ranger_ro"
+      password: "ranger_ro@Foxconn26!"
+    hbase:
+      rest_urls:
+        - "http://10.172.144.77:8080"
+        - "http://10.172.144.75:8080"
+
+  # 郑州计算集群
+  zz_cluster:
+    hdfs_default_fs: "ha"
+    ranger:
+      base_url: "http://:6080"
+      username: "admin"
+      password: "ranger123456"
+      verify_ssl: false
+      ranger_version: "1.2.0"
+      hive_service_name: "perspcluster1_hive"
+      hdfs_service_name: "perspcluster1_hadoop"
+      delta_service_name: "perspcluster1_hive"
+      hbase_service_name: "perspcluster1_hbase"
+    hive_metastore:
+      db_type: "mysql"
+      host: ""
+      port: 3306
+      db_name: "hive_1"
+      user: "ranger_ro"
+      password: "ranger_ro@Foxconn26!"
+    hbase:
+      rest_urls:
+        - "http://10.211.73.155:8080"
+
+  # 太原FPCA集群
+  ty_cluster:
+    hdfs_default_fs: "ha"
+    ranger:
+      base_url: "http://:6080"
+      username: "admin"
+      password: "ranger123456"
+      verify_ssl: false
+      ranger_version: "1.2.0"
+      hive_service_name: "perspcluster1_hive"
+      hdfs_service_name: "perspcluster1_hadoop"
+      delta_service_name: "perspcluster1_hive"
+      hbase_service_name: "perspcluster1_hbase"
+    hive_metastore:
+      db_type: "mysql"
+      host: ""
+      port: 3306
+      db_name: "hive_1"
+      user: "ranger_ro"
+      password: "ranger_ro@Foxconn26!"
+    hbase:
+      rest_urls:
+        - "http://10.76.112.42:8080"
+        - "http://10.76.112.45:8080"
+
+  # 成都集群
+  cd_cluster:
+    hdfs_default_fs: "ha"
+    ranger:
+      base_url: "http://:6080"
+      username: "admin"
+      password: "ranger123456"
+      verify_ssl: false
+      ranger_version: "1.2.0"
+      hive_service_name: "perspcluster1_hive"
+      hdfs_service_name: "perspcluster1_hadoop"
+      delta_service_name: "perspcluster1_hive"
+      hbase_service_name: "perspcluster1_hbase"
+    hive_metastore:
+      db_type: "mysql"
+      host: ""
+      port: 3306
+      db_name: "hive_1"
+      user: "ranger_ro"
+      password: "ranger_ro@Foxconn26!"
+    hbase:
+      rest_urls:
+        - "http://10.244.134.158:8080"

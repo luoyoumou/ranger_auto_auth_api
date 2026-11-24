@@ -1,0 +1,90 @@
+# 1. 创建 ranger 数据库、用户 # 在 pg 集群任一节点执行
+```
+
+su - postgres
+psql -Upostgres -hlocalhost -p5000 -t
+CREATE USER rangerpm WITH PASSWORD 'rangerpm456';
+CREATE DATABASE rangerpmdb 
+WITH
+  OWNER rangerpm
+  ENCODING = 'UTF8'
+  TEMPLATE = template0;
+
+```
+
+# 2. 测试
+## 2.1 
+```
+python run.py
+
+
+SELECT policy_text FROM x_policy WHERE id = 49
+
+```
+
+# 3. 策略相关接口说明
+```
+# 1. /execute
+批量执行策略权限的给予与撤销；
+
+# 2. /records
+查询策略记录
+
+# 3. /copy
+策略拷贝: 执行拷贝之前必须先检验 Ranger 里的 Policy 与 项目 PG 数据库里的完全一致；
+
+# 4. /refresh
+策略刷新：即从 Ranger同步最新的策略信息到项目PG数据库，执行刷新之前先判断项目PG数据库中的权限及权限涉及的对象是否完全一致，如果完全一致则无需刷新；
+
+# 5. /delete
+删除策略
+
+# 6. modify
+策略修改，策略涉及的对象，只能显示，不能修改。可以修改的是4组权限及相关用户& 用户组等信息；
+
+注意：1. 所有涉及 hive 策略的修改，都需要考虑同步更新 对应的 hdfs 策略。
+2. 所有接口涉及到的判断项目PG数据库中的权限及权限涉及的对象是否完全一致，如果完全一致则无需刷新；现在策略涉及到的对象没有判断；
+
+
+```
+
+# 4. hbase api test
+```
+[root@hdp-master02 ~]# curl -v http://hdp-master01.wanfeng169.com:8090/namespaces/MYTEST/tables
+* About to connect() to hdp-master01.wanfeng169.com port 8090 (#0)
+*   Trying 192.168.1.131...
+* Connected to hdp-master01.wanfeng169.com (192.168.1.131) port 8090 (#0)
+> GET /namespaces/MYTEST/tables HTTP/1.1
+> User-Agent: curl/7.29.0
+> Host: hdp-master01.wanfeng169.com:8090
+> Accept: */*
+> 
+< HTTP/1.1 200 OK
+< Content-Type: text/plain
+< Content-Length: 28
+< 
+CN_POPULATION
+US_POPULATION
+* Connection #0 to host hdp-master01.wanfeng169.com left intact
+
+curl -v -H "Accept: application/json" http://hdp-master01.wanfeng169.com:8090/namespaces/MYTEST/tables
+
+```
+
+# 5. 判断 Policy 是否需要刷新的逻辑还是不正确
+```
+应该是：
+1. 相关 Policy 涉及到的对象没有改变（即数据库中与Ranger 中完全一致）；
+2. 4组权限集合及其对应的 用户集合 & 用户组集合完全一致；
+
+这个时候才不需要刷新。否则：需要刷新；
+
+```
+
+# 6. 这个拷贝功能我希望与修改功能类似，但界面多了一个“源” & “目标” 对象（可多选，即生成多个权限一致但对象不一样的policy），而且目标对象在选择的时候不能与源对象完全一致。页面就可以校验。
+同理：拷贝之前需要判断 "源" Policy 已经是最新状态（即无需刷新）
+即如果是 HBase，有源的 "HBase Namespace" & "HBase Table"(对应当前的拷贝对象的值，不能更改); 也有目标的 "HBase Namespace" & "HBase Table"（需要更改，不能跟源对应的完全一致）
+所以：这个估计对应的接口都需要更改，而且在 拷贝的同时，对应的各种权限还能修改。这个需要很灵活。
+拷贝的时候，目标 Policy 必须是新生成的，任意一个已经存在的相关 Policy ，将导致整个 拷贝操作失败。
+
+
