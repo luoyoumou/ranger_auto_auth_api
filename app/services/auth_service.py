@@ -244,7 +244,7 @@ def process_auth_request(req: PolicyRequest, db: Session):
             policy_name = build_policy_name(policy_type, item, suffix)
             validated_records.append({'db_or_url': item, 'policy_name': policy_name, 'delta_path': delta_path, 'hive_location': None})
         elif policy_type == 'hbase':
-            is_valid, msg, _ = validate_hbase_meta(item, hbase_rest_urls, cf_name=req.hbase_cf)
+            is_valid, msg, _ = validate_hbase_meta(req.cluster_name, item, hbase_rest_urls, cf_name=req.hbase_cf)
             if not is_valid: return {"code": 400, "msg": msg}
             policy_name = build_policy_name(policy_type, item, "", hbase_cf=req.hbase_cf)
             validated_records.append({'db_or_url': item, 'policy_name': policy_name, 'delta_path': None, 'hive_location': None})
@@ -700,7 +700,7 @@ def copy_policy(req: "PolicyCopyRequest", db: Session):
     validated_records = []
     for obj in target_objs:
         if req.policy_type == 'hbase':
-            is_valid, msg, _ = validate_hbase_meta(obj, hbase_rest_urls, cf_name=req.target_hbase_cf)
+            is_valid, msg, _ = validate_hbase_meta(req.cluster_name, obj, hbase_rest_urls, cf_name=req.target_hbase_cf)
             if not is_valid: return {"code": 400, "msg": f"目标 HBase 对象校验失败: {obj} - {msg}"}
             p_name = build_policy_name(req.policy_type, obj, "", hbase_cf=req.target_hbase_cf)
             validated_records.append({'db_or_url': obj, 'policy_name': p_name, 'delta_path': None, 'hive_location': None})
@@ -876,7 +876,7 @@ def modify_policy(req: "PolicyModifyRequest", db: Session):
         ok, msg, delta_path = validate_delta_path(target_url, hdfs_default_fs)
         if not ok: return {"code": 400, "msg": f"Delta 目标校验失败: {msg}"}
     elif policy_type == 'hbase':
-        ok, msg, _ = validate_hbase_meta(target_url, hbase_rest_urls, cf_name=target_cf)
+        ok, msg, _ = validate_hbase_meta(req.cluster_name, target_url, hbase_rest_urls, cf_name=target_cf)
         if not ok: return {"code": 400, "msg": f"HBase 目标校验失败: {msg}"}
 
     target_data = _build_dict_from_items(req.allow_items, policy_type)
@@ -1116,7 +1116,7 @@ def get_cluster_hive_tables(cluster_name: str, db_name: str, db: Session):
 def get_cluster_hbase_namespaces(cluster_name: str, db: Session):
     try:
         cluster_conf = get_cluster_dict(db, cluster_name)
-        return fetch_hbase_namespaces(cluster_conf['hbase_rest_urls'])
+        return fetch_hbase_namespaces(cluster_name, cluster_conf['hbase_rest_urls'])
     except Exception as e:
         logger.error(f"获取 HBase Namespace 失败: {e}")
         return ["default"]
@@ -1124,7 +1124,7 @@ def get_cluster_hbase_namespaces(cluster_name: str, db: Session):
 def get_cluster_hbase_tables(cluster_name: str, namespace: str, db: Session):
     try:
         cluster_conf = get_cluster_dict(db, cluster_name)
-        tables = fetch_hbase_tables(cluster_conf['hbase_rest_urls'], namespace)
+        tables = fetch_hbase_tables(cluster_name, cluster_conf['hbase_rest_urls'], namespace)
         return tables
     except Exception as e:
         logger.error(f"获取 HBase 表失败: {e}")

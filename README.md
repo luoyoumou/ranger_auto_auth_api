@@ -87,4 +87,12 @@ curl -v -H "Accept: application/json" http://hdp-master01.wanfeng169.com:8090/na
 所以：这个估计对应的接口都需要更改，而且在 拷贝的同时，对应的各种权限还能修改。这个需要很灵活。
 拷贝的时候，目标 Policy 必须是新生成的，任意一个已经存在的相关 Policy ，将导致整个 拷贝操作失败。
 
+# 7. Bug 修复
+```
+"新增 Ranger 授权" 界面，
+如果是 "HBase" 授权类型，其 "HBase Namespace" 下拉菜单的内容应该随着 "集群" 的不同而不同（这个还有问题）；
+如果是 "Hive" 授权类型，其 "Hive Database" 下拉菜单的内容应该随着 "集群" 的不同而不同（这个已经是OK的）；
+现在怀疑问题出在 Redis 缓存 cache_manager.py 中的 get_hbase_cache_key 函数应该要带一个 cluster_name 参数，
+其他函数也统一一下：将 cluaster 参数统一修改为 cluster_name；
 
+```

@@ -5,7 +5,11 @@ import re
 import requests
 import urllib3
 import json
-from app.core.cache_manager import redis_client, TTL, get_hbase_cache_key, get_hive_db_cache_key, get_hive_table_cache_key
+from app.core.cache_manager import (
+    redis_client, TTL,
+    get_hbase_cache_key, get_hbase_namespace_cache_key, get_hbase_table_cache_key,
+    get_hive_db_cache_key, get_hive_table_cache_key
+)
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 logger = logging.getLogger(__name__)
@@ -40,9 +44,9 @@ class PostgreSQLDialect(BaseDialect):
     def get_connection(self, config):
         import psycopg2
         conn = psycopg2.connect(
-            host=config.get('host', '127.0.0.1'), 
+            host=config.get('host', '127.0.0.1'),
             port=int(config.get('port', 5432)),
-            user=config.get('user', 'postgres'), 
+            user=config.get('user', 'postgres'),
             password=config.get('password', ''),
             dbname=config.get('db_name', 'hive'),
             options='-c search_path=public',
@@ -151,16 +155,16 @@ def validate_hive_meta(db_or_table, hive_config, hdfs_default_fs):
     finally:
         if conn: conn.close()
 
-def validate_hbase_meta(table_name, hbase_rest_urls, cf_name="*"):
+def validate_hbase_meta(cluster_name, table_name, hbase_rest_urls, cf_name="*"):
     if not hbase_rest_urls:
         return False, "未配置 hbase_rest_urls", None
-    if isinstance(hbase_rest_urls, str): hbase_rest_urls = [hbase_rest_urls]
+    if isinstance(hbase_rest_urls, str):
+        hbase_rest_urls = [hbase_rest_urls]
 
     is_namespace = table_name.endswith(":*")
     target_ns = table_name[:-2] if is_namespace else None
 
-    # 1. 查 Redis 缓存
-    cache_key = get_hbase_cache_key(hbase_rest_urls)
+    cache_key = get_hbase_cache_key(cluster_name, hbase_rest_urls)
     existing_tables = []
     if redis_client:
         cached_tables = redis_client.get(cache_key)
@@ -301,34 +305,49 @@ def fetch_hive_tables(cluster_name, hive_config, db_name):
         redis_client.setex(cache_key, TTL, json.dumps(tables))
     return tables
 
-def fetch_hbase_namespaces(hbase_rest_urls):
-    """从 HBase REST API 获取所有的 Namespace"""
+def fetch_hbase_namespaces(cluster_name, hbase_rest_urls):
+    """从 HBase REST API 获取所有的 Namespace（带 Redis 缓存，按集群区分）"""
+    import requests
+    import urllib3
+    import json
+    from app.core.cache_manager import redis_client, TTL, get_hbase_namespace_cache_key
+
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-    
+
     if not hbase_rest_urls:
         return ["default"]
-    if isinstance(hbase_rest_urls, str): 
+    if isinstance(hbase_rest_urls, str):
         hbase_rest_urls = [hbase_rest_urls]
+
+    # HBase 系统内置命名空间，不向用户暴露（hbase 下全是系统表）
+    SYSTEM_NAMESPACES = {"hbase"}
+
+    cache_key = get_hbase_namespace_cache_key(cluster_name)
+    if redis_client:
+        try:
+            cached = redis_client.get(cache_key)
+            if cached is not None:
+                logger.info(f"[Redis] 命中 HBase 命名空间缓存: {cluster_name}")
+                return json.loads(cached)
+        except Exception as e:
+            logger.warning(f"[Redis] 读取 HBase 命名空间缓存失败: {e}")
 
     for url in hbase_rest_urls:
         try:
             base_url = url.strip().rstrip('/')
             logger.info(f"正在请求 HBase REST API: {base_url}/namespaces")
-            
             response = requests.get(f"{base_url}/namespaces", timeout=5, verify=False)
-            
+
             if response.status_code == 200:
                 ns_list = []
                 try:
                     data = response.json()
-                    # 情况 A: 标准的 HBase JSON 返回 {"Namespace": [{"name": "default"}]}
                     if isinstance(data, dict) and 'Namespace' in data:
                         for item in data['Namespace']:
                             if isinstance(item, dict) and 'name' in item:
                                 ns_list.append(item['name'])
                             elif isinstance(item, str):
                                 ns_list.append(item)
-                    # 情况 B: 直接返回列表 ["default", "hbase"]
                     elif isinstance(data, list):
                         for item in data:
                             if isinstance(item, dict) and 'name' in item:
@@ -336,41 +355,50 @@ def fetch_hbase_namespaces(hbase_rest_urls):
                             elif isinstance(item, str):
                                 ns_list.append(item)
                 except ValueError:
-                    # 情况 C: 纯文本换行返回
                     ns_list = [line.strip() for line in response.text.splitlines() if line.strip()]
-                
+
                 if ns_list:
-                    if "default" not in ns_list:
-                        ns_list.append("default")
-                    return sorted(list(set(ns_list)))
+                    # 1. 去重 + 过滤系统保留命名空间（hbase 不展示给用户授权）
+                    filtered = sorted(set(n for n in ns_list if n and n not in SYSTEM_NAMESPACES))
+
+                    # 2. 确保 default 始终存在（如果 API 没返回，或它被过滤逻辑漏掉）
+                    if "default" not in filtered:
+                        filtered.append("default")
+
+                    # 3. 排序：业务 namespace 按字母序在前，default 放最后
+                    business = sorted([n for n in filtered if n != "default"])
+                    result = business + (["default"] if "default" in filtered else [])
+
+                    if redis_client:
+                        try:
+                            redis_client.setex(cache_key, TTL, json.dumps(result))
+                        except Exception as e:
+                            logger.warning(f"[Redis] 写入 HBase 命名空间缓存失败: {e}")
+                    return result
             else:
                 logger.warning(f"HBase 接口返回异常状态码: {response.status_code}, 内容: {response.text}")
-                
+
         except Exception as e:
             logger.warning(f"连接 HBase REST API ({url}) 失败: {e}")
             continue
-            
+
     logger.warning("所有 HBase REST URL 均失败，将只返回 default")
     return ["default"]
 
-def fetch_hbase_tables(hbase_rest_urls, namespace="default"):
-    """从 HBase REST API 获取指定 Namespace 下的表，标准 JSON 解析 + Redis 缓存"""
+def fetch_hbase_tables(cluster_name, hbase_rest_urls, namespace="default"):
     import requests
     import urllib3
     import json
-    import hashlib
     from app.core.cache_manager import redis_client, TTL
-    
+
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-    
+
     if not hbase_rest_urls:
         return []
-    if isinstance(hbase_rest_urls, str): 
+    if isinstance(hbase_rest_urls, str):
         hbase_rest_urls = [hbase_rest_urls]
 
-    # 生成缓存 Key
-    url_hash = hashlib.md5(str(hbase_rest_urls).encode()).hexdigest()
-    cache_key = f"ranger_auth:hbase_tables:{url_hash}:{namespace}"
+    cache_key = get_hbase_table_cache_key(cluster_name, namespace)
 
     # 1. 查 Redis
     if redis_client:
@@ -388,7 +416,6 @@ def fetch_hbase_tables(hbase_rest_urls, namespace="default"):
             base_url = url.strip().rstrip('/')
             list_url = f"{base_url}/namespaces/{namespace}/tables"
             
-            # 【核心】：必须带上 Accept: application/json 头！
             headers = {"Accept": "application/json"}
             logger.info(f"【HBase 调试】请求 API: {list_url}")
             response = requests.get(list_url, timeout=5, headers=headers, verify=False)

@@ -92,17 +92,23 @@ except Exception as e:
 
 TTL = redis_conf.get('ttl', 3600)
 
-def get_hbase_cache_key(urls): 
-    return f"ranger_auth:hbase_tables:{hashlib.md5(str(urls).encode()).hexdigest()}"
+def get_hbase_cache_key(cluster_name, urls):
+    return f"ranger_auth:hbase_tables:{cluster_name}:{hashlib.md5(str(urls).encode()).hexdigest()}"
 
-def get_hive_db_cache_key(cluster): 
-    return f"ranger_auth:hive_dbs:{cluster}"
+def get_hbase_namespace_cache_key(cluster_name):
+    return f"ranger_auth:hbase_namespaces:{cluster_name}"
 
-def get_hive_table_cache_key(cluster, db_name): 
-    return f"ranger_auth:hive_tables:{cluster}:{db_name}"
+def get_hbase_table_cache_key(cluster_name, namespace):
+    return f"ranger_auth:hbase_tables:{cluster_name}:{namespace}"
 
-def get_ranger_users_cache_key(cluster_name): 
+def get_hive_db_cache_key(cluster_name):
+    return f"ranger_auth:hive_dbs:{cluster_name}"
+
+def get_hive_table_cache_key(cluster_name, db_name):
+    return f"ranger_auth:hive_tables:{cluster_name}:{db_name}"
+
+def get_ranger_users_cache_key(cluster_name):
     return f"ranger_auth:ranger_users:{cluster_name}"
 
-def get_ranger_groups_cache_key(cluster_name): 
+def get_ranger_groups_cache_key(cluster_name):
     return f"ranger_auth:ranger_groups:{cluster_name}"
