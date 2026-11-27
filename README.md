@@ -95,4 +95,9 @@ curl -v -H "Accept: application/json" http://hdp-master01.wanfeng169.com:8090/na
 现在怀疑问题出在 Redis 缓存 cache_manager.py 中的 get_hbase_cache_key 函数应该要带一个 cluster_name 参数，
 其他函数也统一一下：将 cluaster 参数统一修改为 cluster_name；
 
+1. 前端策略名称字段不显示；
+2. 明细显示的顺序：集群|类型|资源对象；
+3. 这几个栏位之间挨的近一点试试，“只读”的信息放在左边，中间留空，编辑的按钮在右边“；
+   然后这里的这个策略明细，可以不要了，直接显示出明细表格；
+
 ```

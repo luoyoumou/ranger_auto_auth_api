@@ -161,9 +161,14 @@ def validate_hbase_meta(cluster_name, table_name, hbase_rest_urls, cf_name="*"):
     if isinstance(hbase_rest_urls, str):
         hbase_rest_urls = [hbase_rest_urls]
 
+    # 【兜底】不带冒号且不以 :* 结尾，视为 Namespace 授权
+    if ":" not in table_name and not table_name.endswith(":*"):
+        table_name = f"{table_name}:*"
+
     is_namespace = table_name.endswith(":*")
     target_ns = table_name[:-2] if is_namespace else None
 
+    # 1. 查 Redis 缓存
     cache_key = get_hbase_cache_key(cluster_name, hbase_rest_urls)
     existing_tables = []
     if redis_client:
@@ -174,7 +179,7 @@ def validate_hbase_meta(cluster_name, table_name, hbase_rest_urls, cf_name="*"):
 
     for url in hbase_rest_urls:
         base_url = url.rstrip('/')
-        
+
         # 2. 如果没有缓存，请求 API
         if not existing_tables:
             try:
@@ -186,7 +191,7 @@ def validate_hbase_meta(cluster_name, table_name, hbase_rest_urls, cf_name="*"):
                         existing_tables = [t.get('name') for t in data.get('table', [])]
                     except ValueError:
                         existing_tables = [t.strip() for t in response.text.splitlines() if t.strip()]
-                    
+
                     # 写入缓存
                     if redis_client and existing_tables:
                         redis_client.setex(cache_key, TTL, json.dumps(existing_tables))
@@ -199,14 +204,24 @@ def validate_hbase_meta(cluster_name, table_name, hbase_rest_urls, cf_name="*"):
 
         # 3. 校验
         if is_namespace:
-            has_tables = any(t.startswith(f"{target_ns}:") for t in existing_tables)
-            if not has_tables:
-                return False, f"HBase 命名空间 [{target_ns}] 不存在或下面没有任何表，拒绝授权", None
+            # 【核心修复】只要 Namespace 存在即可，不要求其下有表
+            # 从表列表中提取所有已存在的 namespace 前缀
+            existing_ns = set()
+            for t in existing_tables:
+                if ":" in t:
+                    existing_ns.add(t.split(":", 1)[0])
+            # HBase 系统内置命名空间，永远视为存在
+            existing_ns.update({"default", "hbase"})
+
+            if target_ns not in existing_ns:
+                return False, f"HBase 命名空间 [{target_ns}] 不存在", None
             return True, f"HBase 命名空间校验通过: {target_ns}", None
 
+        # 表级别校验
         if table_name not in existing_tables:
             return False, f"HBase 表不存在: {table_name}", None
 
+        # 列簇校验
         if cf_name and cf_name != "*":
             schema_url = f"{base_url}/{table_name}/schema"
             schema_res = requests.get(schema_url, timeout=5, headers={"Accept": "application/json"}, verify=False)
