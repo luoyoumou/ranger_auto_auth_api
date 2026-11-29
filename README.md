@@ -101,3 +101,12 @@ curl -v -H "Accept: application/json" http://hdp-master01.wanfeng169.com:8090/na
    然后这里的这个策略明细，可以不要了，直接显示出明细表格；
 
 ```
+
+git config --global http.proxy http://127.0.0.1:10808
+git config --global https.proxy http://127.0.0.1:10808
+
+现在需要将 delta 相关代码去掉，或者说将 delta 部分实现替换为 hdfs，也同样支持多个 hdfs 路径一次性授权，但也是类似 hive, 对应一个  hdfs 路径对应生成一个 policy，
+其 policy 名 'hd_'+ 取 hdfs 路径的最后3级目录（替换其 '/' 为 '_';如果只是 '/' ,取名为 'root_dir') + '4位随机数'，以防止与之前的 policy 冲突(如果有冲突，先判断其对应对象的路径是否一样：一样：异常退出；不一样，重新生成新的4位随机数给 policy 名称）。遇到报错也需全部回滚；
+在生成 policy 之前需判断 hdfs 路径是否存在，不存在即抛出异常，然后回滚。判断路径是否存在不用 hdfs 命令，需要用接口的形式。另外： hdfs 是 kerberos 环境，需提供 kerberos keytab；麻烦仔细规划，并先给出完整的后端代码。
+
+我希望 hdfs & hbase 的 kerberos 配置，有个开关，启用 "kerberos" ，才需要配置 principal & keytab ，两个配置都有测试按钮；麻烦修改相应的后端与前端代码，给出修改后的完整代码：一行也不能少

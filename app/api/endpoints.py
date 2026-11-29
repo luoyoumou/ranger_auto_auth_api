@@ -7,12 +7,12 @@ from app.core.deps import require_permission
 from app.core.models import Policy, ClusterConfig
 from app.core.pre_checker import fetch_hive_databases, fetch_hbase_namespaces
 from app.schemas.policy import (
-    PolicyRequest, PolicyDeleteRequest, PolicyRefreshRequest, 
+    PolicyRequest, PolicyDeleteRequest, PolicyRefreshRequest,
     PolicyCopyRequest, PolicyModifyRequest, PolicyToggleRequest
 )
 from app.services.auth_service import (
-    process_auth_request, delete_policies, refresh_policies, 
-    copy_policy, modify_policy, get_cluster_ranger_identities, 
+    process_auth_request, delete_policies, refresh_policies,
+    copy_policy, modify_policy, get_cluster_ranger_identities,
     toggle_policy_status,
     get_cluster_hive_dbs, get_cluster_hive_tables,
     get_cluster_hbase_namespaces, get_cluster_hbase_tables
@@ -29,17 +29,17 @@ def get_records(cluster_name: str = None, db: Session = Depends(get_db), _=Depen
     query = db.query(Policy)
     if cluster_name and cluster_name != "all":
         query = query.filter(Policy.cluster_name == cluster_name)
-    
+
     records = query.options(joinedload(Policy.items)).all()
-    
+
     data = []
     for r in records:
         item = {
             "cluster_name": r.cluster_name,
-            "policy_id": r.policy_id, 
+            "policy_id": r.policy_id,
             "policy_type": r.policy_type,
-            "policy_name": r.policy_name, 
-            "db_or_url": r.db_or_url, 
+            "policy_name": r.policy_name,
+            "db_or_url": r.db_or_url,
             "hbase_cf": r.hbase_cf,
             "deny_all_other_access": r.deny_all_other_access,
             "is_enabled": r.is_enabled,
@@ -47,7 +47,7 @@ def get_records(cluster_name: str = None, db: Session = Depends(get_db), _=Depen
             "updated_at": str(r.updated_at) if r.updated_at else None,
             "details": []
         }
-        
+
         for sub_item in r.items:
             item["details"].append({
                 "item_type": sub_item.item_type,
@@ -56,7 +56,7 @@ def get_records(cluster_name: str = None, db: Session = Depends(get_db), _=Depen
                 "permissions": [p.strip() for p in re.split(r'[;,]', sub_item.permissions) if p.strip()] if sub_item.permissions else []
             })
         data.append(item)
-        
+
     return {"code": 200, "data": data}
 
 @router.post("/delete", summary="删除策略 (支持按名或按对象)")
@@ -77,7 +77,6 @@ def modify_policy_api(req: PolicyModifyRequest, db: Session = Depends(get_db), _
 
 @router.get("/ranger/identities", summary="获取指定集群的 Ranger 用户或用户组列表")
 def get_ranger_identities_api(cluster_name: str, type: str = "users", db: Session = Depends(get_db), _=Depends(require_permission("policy:read"))):
-    # type 支持 "users" 或 "groups"
     data = get_cluster_ranger_identities(cluster_name, type, db)
     return {"code": 200, "data": data}
 
@@ -108,7 +107,7 @@ def test_get_hive_dbs(cluster_name: str, db: Session = Depends(get_db)):
         c = db.query(ClusterConfig).filter(ClusterConfig.cluster_name == cluster_name).first()
         if not c: return {"code": 400, "msg": "集群不存在"}
         hive_config = {
-            'db_type': c.hive_db_type, 'host': c.hive_db_host, 'port': c.hive_db_port, 
+            'db_type': c.hive_db_type, 'host': c.hive_db_host, 'port': c.hive_db_port,
             'db_name': c.hive_db_name, 'user': c.hive_db_user, 'password': c.hive_db_password
         }
         res = fetch_hive_databases(cluster_name, hive_config)
@@ -122,7 +121,13 @@ def test_get_hbase_ns(cluster_name: str, db: Session = Depends(get_db)):
         c = db.query(ClusterConfig).filter(ClusterConfig.cluster_name == cluster_name).first()
         if not c: return {"code": 400, "msg": "集群不存在"}
         urls = c.hbase_rest_urls.split(',') if c.hbase_rest_urls else []
-        res = fetch_hbase_namespaces(urls)
+        principal = c.hbase_kerberos_principal if c.hbase_kerberos_enabled else None
+        keytab = c.hbase_kerberos_keytab if c.hbase_kerberos_enabled else None
+        res = fetch_hbase_namespaces(
+            cluster_name, urls,
+            hbase_kerberos_principal=principal,
+            hbase_kerberos_keytab=keytab
+        )
         return {"code": 200, "data": res}
     except Exception as e:
         return {"code": 500, "msg": str(e)}

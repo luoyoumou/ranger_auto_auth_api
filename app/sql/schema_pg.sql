@@ -69,19 +69,45 @@ CREATE TABLE clusters (
     ranger_password VARCHAR(255) NOT NULL,
     hive_service_name VARCHAR(50) NOT NULL,
     hdfs_service_name VARCHAR(50) NOT NULL,
-    delta_service_name VARCHAR(50),
-    hbase_service_name VARCHAR(50),
-    hdfs_default_fs VARCHAR(100),
+    hbase_service_name VARCHAR(50) NOT NULL,
+    hdfs_default_fs VARCHAR(100) NOT NULL,
+    hdfs_webhdfs_hosts VARCHAR(200) NOT NULL,
+    hdfs_webhdfs_port INTEGER,
+    hdfs_kerberos_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    hdfs_kerberos_principal VARCHAR(200),
+    hdfs_kerberos_keytab VARCHAR(500),
     hive_db_type VARCHAR(20),
     hive_db_host VARCHAR(100),
     hive_db_port INT,
     hive_db_name VARCHAR(50),
     hive_db_user VARCHAR(50),
     hive_db_password VARCHAR(255),
-    hbase_rest_urls TEXT,
+    hbase_rest_urls VARCHAR(200) NOT NULL,
+    hbase_kerberos_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    hbase_kerberos_principal VARCHAR(200),
+    hbase_kerberos_keytab VARCHAR(500),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 给 clusters 表增加 krb5 配置文件路径字段
+ALTER TABLE clusters ADD COLUMN hdfs_kerberos_krb5_conf VARCHAR(500);
+ALTER TABLE clusters ADD COLUMN hbase_kerberos_krb5_conf VARCHAR(500);
+
+-- 如果之前的 hdfs_webhdfs_hosts 等字段也还没加，一并加上：
+ALTER TABLE clusters ADD COLUMN hdfs_webhdfs_hosts VARCHAR(200);
+ALTER TABLE clusters ADD COLUMN hdfs_webhdfs_port INTEGER;
+ALTER TABLE clusters ADD COLUMN hdfs_kerberos_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE clusters ADD COLUMN hdfs_kerberos_principal VARCHAR(200);
+ALTER TABLE clusters ADD COLUMN hdfs_kerberos_keytab VARCHAR(500);
+ALTER TABLE clusters ADD COLUMN hbase_kerberos_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE clusters ADD COLUMN hbase_kerberos_principal VARCHAR(200);
+ALTER TABLE clusters ADD COLUMN hbase_kerberos_keytab VARCHAR(500);
+
+-- 如果 hbase_rest_urls 之前修改了非空约束，确保数据没问题：
+UPDATE clusters SET hbase_rest_urls = '' WHERE hbase_rest_urls IS NULL;
+ALTER TABLE clusters ALTER COLUMN hbase_rest_urls TYPE VARCHAR(200);
+ALTER TABLE clusters ALTER COLUMN hbase_rest_urls SET NOT NULL;
 
 -- 2.2 策略主表 (以 cluster_name 和 policy_id 为联合主键)
 CREATE TABLE policies (

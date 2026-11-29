@@ -48,16 +48,30 @@ class ClusterConfig(Base):
     ranger_password = Column(String(255), nullable=False)
     hive_service_name = Column(String(50), nullable=False)
     hdfs_service_name = Column(String(50), nullable=False)
-    delta_service_name = Column(String(50))
-    hbase_service_name = Column(String(50))
+    hbase_service_name = Column(String(50), nullable=False)
     hdfs_default_fs = Column(String(100))
+
+    # ===== HDFS =====
+    hdfs_webhdfs_hosts = Column(String(200), nullable=True)
+    hdfs_webhdfs_port = Column(Integer, nullable=True)
+    hdfs_kerberos_enabled = Column(Boolean, default=False, nullable=False)
+    hdfs_kerberos_principal = Column(String(200), nullable=True)
+    hdfs_kerberos_keytab = Column(String(500), nullable=True)
+    hdfs_kerberos_krb5_conf = Column(String(500), nullable=True)
+
+    # ===== HBase REST =====
+    hbase_kerberos_enabled = Column(Boolean, default=False, nullable=False)
+    hbase_kerberos_principal = Column(String(200), nullable=True)
+    hbase_kerberos_keytab = Column(String(500), nullable=True)
+    hbase_kerberos_krb5_conf = Column(String(500), nullable=True)
+
     hive_db_type = Column(String(20))
     hive_db_host = Column(String(100))
     hive_db_port = Column(Integer)
     hive_db_name = Column(String(50))
     hive_db_user = Column(String(50))
     hive_db_password = Column(String(255))
-    hbase_rest_urls = Column(Text)
+    hbase_rest_urls = Column(String(200), nullable=False)
     created_at = Column(DateTime(timezone=True), default=datetime.now)
     updated_at = Column(DateTime(timezone=True), default=datetime.now, onupdate=datetime.now)
 
@@ -72,7 +86,7 @@ class Policy(Base):
     resource_column = Column(String(255), nullable=True, default="*")
     hdfs_location = Column(String(500), nullable=True)
     deny_all_other_access = Column(String(10), default='0')
-    is_enabled = Column(String(10), default='1')  # <--- 加上这一行
+    is_enabled = Column(String(10), default='1')
     created_at = Column(DateTime(timezone=True), default=datetime.now)
     updated_at = Column(DateTime(timezone=True), default=datetime.now, onupdate=datetime.now)
     items = relationship("PolicyItem", back_populates="policy", cascade="all, delete-orphan")

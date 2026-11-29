@@ -10,7 +10,7 @@ class PolicyItemSchema(BaseModel):
 
 class PolicyRequest(BaseModel):
     cluster_name: str = Field(..., description="集群名称")
-    policy_type: str = Field(..., description="hive, delta 或 hbase")
+    policy_type: str = Field(..., description="hive, hdfs 或 hbase")
     action: str = Field("add", description="add 或 remove")
     db_or_url: str = Field(..., description="资源名")
     hbase_cf: str = Field("*", description="HBase 列簇名")
@@ -32,7 +32,7 @@ class ApiResponse(BaseModel):
 
 class PolicyDeleteRequest(BaseModel):
     cluster_name: str = Field(..., description="集群名称")
-    policy_type: str = Field(..., description="hive, delta 或 hbase (必填)")
+    policy_type: str = Field(..., description="hive, hdfs 或 hbase (必填)")
 
     policy_name: Optional[str] = Field(None, description="要删除的单个策略名称")
     db_or_url: Optional[str] = Field(None, description="要删除的单个库、表或路径")
@@ -56,15 +56,15 @@ class PolicyDeleteRequest(BaseModel):
 
 class PolicyRefreshRequest(BaseModel):
     cluster_name: str = Field(..., description="集群名称")
-    policy_type: str = Field(..., description="hive, delta 或 hbase")
+    policy_type: str = Field(..., description="hive, hdfs 或 hbase")
     policy_names: List[str] = Field(..., description="要刷新的策略名称列表")
 
 
 class PolicyCopyRequest(BaseModel):
     cluster_name: str = Field(..., description="集群名称")
     source_policy_name: str = Field(..., description="源策略名称")
-    policy_type: str = Field(..., description="hive, delta 或 hbase")
-    
+    policy_type: str = Field(..., description="hive, hdfs 或 hbase")
+
     target_db_or_url: str = Field(..., description="目标对象")
     target_hbase_cf: str = Field("*", description="目标 HBase 列簇名")
     target_resource_column: str = Field("*", description="目标 HBase Column")
@@ -95,6 +95,6 @@ class PolicyModifyRequest(BaseModel):
 
 class PolicyToggleRequest(BaseModel):
     cluster_name: str = Field(..., description="集群名称")
-    policy_type: str = Field(..., description="hive, delta 或 hbase")
+    policy_type: str = Field(..., description="hive, hdfs 或 hbase")
     policy_names: List[str] = Field(..., description="要启用/禁用的策略名称列表")
     enable: bool = Field(..., description="True 为启用，False 为禁用")
